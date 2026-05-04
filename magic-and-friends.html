@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magic & Friends - Commander</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh}
+.app{max-width:1200px;margin:0 auto;padding:20px}
+h1{font-size:2.5rem;color:#e94560;text-align:center;margin-bottom:10px}
+h2{font-size:1.8rem;color:#e94560;margin-bottom:15px}
+h3{font-size:0.9rem;color:#aaa;margin-bottom:8px}
+button{padding:12px 24px;font-size:1rem;border:none;border-radius:8px;background:#e94560;color:#fff;cursor:pointer;transition:background 0.2s}
+button:hover{background:#ff6b6b}
+button:disabled{background:#555;cursor:not-allowed}
+button.secondary{background:#0f3460}
+button.secondary:hover{background:#16213e}
+.title-screen{display:flex;flex-direction:column;align-items:center;gap:20px;padding:40px}
+.setup-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:400px}
+.setup-form label{font-size:0.9rem;color:#aaa}
+.setup-form input[type=range]{width:100%;accent-color:#e94560}
+.phase-indicator{background:#16213e;padding:10px 20px;border-radius:8px;text-align:center;font-size:1.1rem;margin-bottom:10px}
+.actions{display:flex;gap:10px;justify-content:center;padding:10px;flex-wrap:wrap}
+.game-container{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:15px;min-height:70vh}
+.player-panel{background:#16213e;border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;border:2px solid transparent}
+.player-panel.active{border-color:#e94560}
+.player-panel.eliminated{opacity:0.4}
+.player-info{display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #0f3460}
+.life-total span{font-size:1.5rem;font-weight:bold}
+.mana-pool{font-size:0.8rem;display:flex;gap:6px;flex-wrap:wrap}
+.mana-pool .mana-symbol{padding:2px 6px;border-radius:4px;font-weight:bold;font-size:0.75rem}
+.mana-W{background:#f0e68c;color:#333}
+.mana-U{background:#0e68ab;color:#fff}
+.mana-B{background:#333;color:#fff}
+.mana-R{background:#d32029;color:#fff}
+.mana-G{background:#00733e;color:#fff}
+.mana-C{background:#aaa;color:#333}
+.battlefield-area{min-height:80px;background:#0f3460;border-radius:8px;padding:8px}
+.permanent{display:inline-block;padding:6px 8px;margin:3px;background:#1a1a2e;border-radius:6px;font-size:0.75rem;cursor:pointer;border:2px solid transparent;vertical-align:top;max-width:120px}
+.permanent:hover{border-color:#4caf50}
+.permanent.tapped{opacity:0.5;transform:rotate(90deg)}
+.permanent.selected{border-color:#e94560}
+.pt-box{font-size:0.7rem;color:#4caf50}
+.damage-box{font-size:0.65rem;color:#ff6b6b}
+.commander-zone{background:#0f3460;border-radius:8px;padding:8px;text-align:center;font-size:0.8rem}
+.main-area{display:flex;flex-direction:column;gap:10px;grid-column:1/-1}
+.hand-area{background:#16213e;border-radius:12px;padding:12px}
+.hand-cards{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+.hand-card{min-width:90px;max-width:110px;padding:8px;background:#0f3460;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:transform 0.2s,border-color 0.2s;flex-shrink:0}
+.hand-card:hover{transform:translateY(-8px);border-color:#4caf50}
+.hand-card.selected{border-color:#e94560;transform:translateY(-12px)}
+.hand-card.unplayable{opacity:0.5;cursor:not-allowed}
+.game-log{background:#16213e;border-radius:12px;padding:12px;max-height:150px;overflow-y:auto}
+.log-entry{font-size:0.75rem;color:#aaa;padding:2px 0;border-bottom:1px solid #0f3460}
+.notification{position:fixed;top:20px;right:20px;background:#4caf50;color:#fff;padding:15px 20px;border-radius:8px;z-index:1000;animation:slideIn 0.3s ease}
+.notification.error{background:#e94560}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.commander-screen{display:flex;flex-direction:column;align-items:center;gap:20px;padding:20px}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;width:100%;max-width:900px;padding:10px}
+.card{background:#0f3460;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent;transition:transform 0.2s,border-color 0.2s;position:relative}
+.card:hover{transform:translateY(-5px);border-color:#4caf50}
+.card.selected{border-color:#e94560;transform:translateY(-10px)}
+.card-name{font-size:0.8rem;font-weight:bold;margin-bottom:4px}
+.card-mana{font-size:0.7rem;color:#aaa;margin-bottom:4px}
+.card-type{font-size:0.65rem;color:#888}
+.card-text{font-size:0.6rem;color:#bbb;margin-top:6px;line-height:1.3}
+.card-pt{font-size:0.75rem;color:#4caf50;margin-top:4px;font-weight:bold}
+.card-color-W{border-left:3px solid #f0e68c}
+.card-color-U{border-left:3px solid #0e68ab}
+.card-color-B{border-left:3px solid #666}
+.card-color-R{border-left:3px solid #d32029}
+.card-color-G{border-left:3px solid #00733e}
+.confirm-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:500}
+.confirm-box{background:#16213e;padding:30px;border-radius:12px;text-align:center;max-width:400px}
+.confirm-box p{margin-bottom:20px;font-size:1.1rem}
+.confirm-box button{margin:0 8px}
+.player-tag{font-size:0.8rem;color:#aaa}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+const CARD_DB = [
+  { uuid:'cmd-1', name:'Glarb, Calamity Augur', manaCost:'{2}{U}{B}', colors:['U','B'], colorIdentity:['U','B','R'], types:['Legendary','Creature'], subtypes:['Horror','Wizard'], power:'2', toughness:'4', supertypes:['Legendary'], text:'When Glarb enters, draw a card, then discard a card.' },
+  { uuid:'cmd-2', name:'Arahbo, Roar of the World', manaCost:'{2}{R}{W}', colors:['R','W'], colorIdentity:['R','W'], types:['Legendary','Creature'], subtypes:['Cat'], power:'3', toughness:'3', supertypes:['Legendary'], text:'At the beginning of combat on your turn, target Cat gets +3/+3 and gains trample.' },
+  { uuid:'cmd-3', name:'Elas il-Kor, Sadistic Pilgrim', manaCost:'{W}{B}', colors:['W','B'], colorIdentity:['W','B'], types:['Legendary','Creature'], subtypes:['Human','Cleric'], power:'2', toughness:'3', supertypes:['Legendary'], text:'Partner. When Elas il-Kor dies, exile target card from a graveyard.' },
+  { uuid:'cmd-4', name:'Zaffai, Thunder Conductor', manaCost:'{1}{U}{R}', colors:['U','R'], colorIdentity:['U','R'], types:['Legendary','Creature'], subtypes:['Human','Wizard'], power:'2', toughness:'3', supertypes:['Legendary'], text:'Whenever you cast an instant or sorcery, create a 3/1 Elemental token with haste.' },
+  { uuid:'cmd-5', name:'Kodama of the West Tree', manaCost:'{2}{G}', colors:['G'], colorIdentity:['G','W','U','B','R'], types:['Legendary','Creature'], subtypes:['Spirit'], power:'3', toughness:'4', supertypes:['Legendary'], text:'Partner. Whenever another permanent enters, search for a card.' },
+  { uuid:'cmd-6', name:'Tivit, Seller of Secrets', manaCost:'{2}{W}{U}', colors:['W','U'], colorIdentity:['W','U'], types:['Legendary','Creature'], subtypes:['Human','Advisor'], power:'2', toughness:'4', supertypes:['Legendary'], text:"When Tivit enters, draw a card. Each player may draw a card." },
+  { uuid:'cmd-7', name:'Varragoth, Bloodsky Sire', manaCost:'{2}{B}{R}', colors:['B','R'], colorIdentity:['B','R'], types:['Legendary','Creature'], subtypes:['Demon'], power:'5', toughness:'5', supertypes:['Legendary'], text:'Flying. When Varragoth enters, target opponent reveals hand.' },
+  { uuid:'cmd-8', name:'Jasmine Boreal', manaCost:'{2}{W}{G}', colors:['W','G'], colorIdentity:['W','G'], types:['Legendary','Creature'], subtypes:['Human','Knight'], power:'3', toughness:'4', supertypes:['Legendary'], text:'When Jasmine enters, create a 1/1 Soldier token.' },
+  { uuid:'land-1', name:'Plains', manaCost:'', colors:[], colorIdentity:['W'], types:['Basic','Land'], supertypes:['Basic'], text:'{T}: Add {W}.' },
+  { uuid:'land-2', name:'Island', manaCost:'', colors:[], colorIdentity:['U'], types:['Basic','Land'], supertypes:['Basic'], text:'{T}: Add {U}.' },
+  { uuid:'land-3', name:'Swamp', manaCost:'', colors:[], colorIdentity:['B'], types:['Basic','Land'], supertypes:['Basic'], text:'{T}: Add {B}.' },
+  { uuid:'land-4', name:'Mountain', manaCost:'', colors:[], colorIdentity:['R'], types:['Basic','Land'], supertypes:['Basic'], text:'{T}: Add {R}.' },
+  { uuid:'land-5', name:'Forest', manaCost:'', colors:[], colorIdentity:['G'], types:['Basic','Land'], supertypes:['Basic'], text:'{T}: Add {G}.' },
+  { uuid:'land-6', name:'Command Tower', manaCost:'', colors:[], colorIdentity:[], types:['Land'], text:"{T}: Add one mana of any color in your commander's color identity." },
+  { uuid:'land-7', name:'Evolving Wilds', manaCost:'', colors:[], colorIdentity:[], types:['Land'], text:'{T}, Sacrifice: Search for a basic land.' },
+  { uuid:'land-8', name:'Path of Ancestry', manaCost:'', colors:[], colorIdentity:[], types:['Land'], text:"{T}: Add one mana of any color in your commander's color identity." },
+  { uuid:'spell-1', name:'Lightning Bolt', manaCost:'{R}', colors:['R'], colorIdentity:['R'], types:['Instant'], text:'Deal 3 damage to any target.' },
+  { uuid:'spell-2', name:'Counterspell', manaCost:'{U}{U}', colors:['U'], colorIdentity:['U'], types:['Instant'], text:'Counter target spell.' },
+  { uuid:'spell-3', name:'Path to Exile', manaCost:'{W}', colors:['W'], colorIdentity:['W'], types:['Instant'], text:'Exile target creature.' },
+  { uuid:'spell-4', name:'Dark Ritual', manaCost:'{B}', colors:['B'], colorIdentity:['B'], types:['Instant'], text:'Add {B}{B}{B}.' },
+  { uuid:'spell-5', name:'Giant Growth', manaCost:'{G}', colors:['G'], colorIdentity:['G'], types:['Instant'], text:'Target creature gets +3/+3 until end of turn.' },
+  { uuid:'spell-6', name:'Brainstorm', manaCost:'{U}', colors:['U'], colorIdentity:['U'], types:['Instant'], text:'Draw three cards, then put two cards on top of your library.' },
+  { uuid:'spell-7', name:'Terminate', manaCost:'{B}{R}', colors:['B','R'], colorIdentity:['B','R'], types:['Instant'], text:'Destroy target creature.' },
+  { uuid:'spell-8', name:'Beast Within', manaCost:'{3}{G}', colors:['G'], colorIdentity:['G'], types:['Instant'], text:'Destroy target permanent. Its controller creates a 3/3 Beast.' },
+  { uuid:'spell-9', name:'Chaos Warp', manaCost:'{3}{R}', colors:['R'], colorIdentity:['R'], types:['Instant'], text:"Shuffle target permanent into its owner's library. Its controller reveals a new card." },
+  { uuid:'spell-10', name:'Heroic Intervention', manaCost:'{1}{G}{G}', colors:['G'], colorIdentity:['G'], types:['Instant'], text:'Permanents you control gain hexproof and indestructible until end of turn.' },
+  { uuid:'spell-11', name:'Anguished Unmaking', manaCost:'{W}{B}', colors:['W','B'], colorIdentity:['W','B'], types:['Instant'], text:'Exile target nonland permanent. You lose 3 life.' },
+  { uuid:'spell-12', name:'Negate', manaCost:'{1}{U}', colors:['U'], colorIdentity:['U'], types:['Instant'], text:'Counter target noncreature spell.' },
+  { uuid:'spell-13', name:'Assassin Trophy', manaCost:'{B}{G}', colors:['B','G'], colorIdentity:['B','G'], types:['Instant'], text:'Destroy target permanent.' },
+  { uuid:'spell-14', name:'Generous Gift', manaCost:'{2}{W}', colors:['W'], colorIdentity:['W'], types:['Instant'], text:'Destroy target permanent.' },
+  { uuid:'spell-15', name:'Arcane Denial', manaCost:'{1}{U}', colors:['U'], colorIdentity:['U'], types:['Instant'], text:'Counter target spell.' },
+  { uuid:'spell-16', name:'Bedevil', manaCost:'{B}{R}', colors:['B','R'], colorIdentity:['B','R'], types:['Instant'], text:'Destroy target artifact or creature.' },
+  { uuid:'spell-17', name:'Boros Charm', manaCost:'{R}{W}', colors:['R','W'], colorIdentity:['R','W'], types:['Instant'], text:'Choose one: Double strike, indestructible, or 4 damage.' },
+  { uuid:'spell-18', name:'Growth Spiral', manaCost:'{G}{U}', colors:['G','U'], colorIdentity:['G','U'], types:['Instant'], text:'Draw a card. You may put a land card from your hand onto the battlefield.' },
+  { uuid:'spell-19', name:'Putrefy', manaCost:'{B}{G}', colors:['B','G'], colorIdentity:['B','G'], types:['Instant'], text:'Destroy target artifact or creature.' },
+  { uuid:'spell-20', name:'Infernal Grasp', manaCost:'{1}{B}', colors:['B'], colorIdentity:['B'], types:['Instant'], text:'Destroy target creature with mana value 3 or less.' },
+  { uuid:'creature-1', name:'Birds of Paradise', manaCost:'{G}', colors:['G'], colorIdentity:['G'], types:['Creature'], subtypes:['Bird'], power:'0', toughness:'1', text:'Flying. {T}: Add one mana of any color.' },
+  { uuid:'creature-2', name:'Solemn Simulacrum', manaCost:'{4}', colors:[], colorIdentity:[], types:['Artifact','Creature'], subtypes:['Golem'], power:'2', toughness:'2', text:'When enters, search for a basic land. When dies, draw a card.' },
+  { uuid:'creature-3', name:'Mulldrifter', manaCost:'{4}{U}', colors:['U'], colorIdentity:['U'], types:['Creature'], subtypes:['Elemental'], power:'2', toughness:'2', text:'Flying. When enters, draw two cards.' },
+  { uuid:'creature-4', name:'Llanowar Elves', manaCost:'{G}', colors:['G'], colorIdentity:['G'], types:['Creature'], subtypes:['Elf','Druid'], power:'1', toughness:'1', text:'{T}: Add {G}.' },
+  { uuid:'creature-5', name:'Elvish Mystic', manaCost:'{G}', colors:['G'], colorIdentity:['G'], types:['Creature'], subtypes:['Elf','Druid'], power:'1', toughness:'1', text:'{T}: Add {G}.' },
+  { uuid:'creature-6', name:'Esper Sentinel', manaCost:'{W}', colors:['W'], colorIdentity:['W'], types:['Artifact','Creature'], subtypes:['Human','Soldier'], power:'1', toughness:'1', text:'When opponent casts first noncreature spell, draw a card.' },
+  { uuid:'creature-7', name:'Faerie Seer', manaCost:'{1}{U}', colors:['U'], colorIdentity:['U'], types:['Creature'], subtypes:['Faerie','Wizard'], power:'1', toughness:'1', text:'Flying. When enters, scry 2.' },
+  { uuid:'creature-8', name:'Knight of the White Orchid', manaCost:'{1}{W}', colors:['W'], colorIdentity:['W'], types:['Creature'], subtypes:['Human','Knight'], power:'2', toughness:'2', text:'First strike. When enters, if opponent controls more lands, search for a Plains.' },
+  { uuid:'creature-9', name:'Gravecrawler', manaCost:'{B}', colors:['B'], colorIdentity:['B'], types:['Creature'], subtypes:['Zombie'], power:'1', toughness:'1', text:'You may cast from graveyard. {B}: Regenerate.' },
+  { uuid:'creature-10', name:'Bloodthirsty Adversary', manaCost:'{1}{R}', colors:['R'], colorIdentity:['R'], types:['Creature'], subtypes:['Human','Warrior'], power:'2', toughness:'1', text:'Bloodthirst 2.' },
+  { uuid:'creature-11', name:'Questing Beast', manaCost:'{3}{G}{G}', colors:['G'], colorIdentity:['G'], types:['Creature'], subtypes:['Beast'], power:'4', toughness:'4', text:'Vigilance, deathtouch, haste. Cant be blocked by power 2 or less.' },
+  { uuid:'creature-12', name:'Sakura-Tribe Elder', manaCost:'{1}{G}', colors:['G'], colorIdentity:['G'], types:['Creature'], subtypes:['Snake','Shaman'], power:'1', toughness:'1', text:'Sacrifice: Search for a basic land onto the battlefield tapped.' },
+  { uuid:'artifact-1', name:'Sol Ring', manaCost:'{1}', colors:[], colorIdentity:[], types:['Artifact'], text:'{T}: Add {C}{C}.' },
+  { uuid:'artifact-2', name:'Arcane Signet', manaCost:'{2}', colors:[], colorIdentity:[], types:['Artifact'], text:"{T}: Add one mana of any color in your commander's color identity." },
+  { uuid:'artifact-3', name:'Mind Stone', manaCost:'{2}', colors:[], colorIdentity:[], types:['Artifact'], text:'{T}: Add {C}. {2}, {T}, Sacrifice: Draw a card.' },
+  { uuid:'artifact-4', name:'Swiftfoot Boots', manaCost:'{2}', colors:[], colorIdentity:[], types:['Artifact','Equipment'], text:'Equipped creature has hexproof and haste. Equip {1}.' },
+  { uuid:'sorcery-1', name:'Cultivate', manaCost:'{2}{G}', colors:['G'], colorIdentity:['G'], types:['Sorcery'], text:'Search for two basic lands, one tapped to battlefield, one to hand.' },
+  { uuid:'sorcery-2', name:'Rampant Growth', manaCost:'{1}{G}', colors:['G'], colorIdentity:['G'], types:['Sorcery'], text:'Search for a basic land onto the battlefield tapped.' },
+  { uuid:'sorcery-3', name:'Farseek', manaCost:'{1}{G}', colors:['G'], colorIdentity:['G'], types:['Sorcery'], text:'Search for a Plains, Island, Swamp, or Mountain onto the battlefield tapped.' },
+  { uuid:'sorcery-4', name:'Natures Lore', manaCost:'{G}', colors:['G'], colorIdentity:['G'], types:['Sorcery'], text:'Search for a Forest card onto the battlefield.' },
+  { uuid:'sorcery-5', name:'Blasphemous Act', manaCost:'{7}{R}{R}', colors:['R'], colorIdentity:['R'], types:['Sorcery'], text:'Deal 13 damage to each creature, reduced by 1 for each creature on battlefield.' },
+  { uuid:'sorcery-6', name:'Toxic Deluge', manaCost:'{2}{B}{B}', colors:['B'], colorIdentity:['B'], types:['Sorcery'], text:'Pay X life: Creatures get -X/-X until end of turn.' },
+  { uuid:'sorcery-7', name:'Thoughtseize', manaCost:'{B}', colors:['B'], colorIdentity:['B'], types:['Sorcery'], text:'Target player reveals hand. You choose a nonland card to discard.' },
+];
+
+const COLOR_UUID = { W:'land-1', U:'land-2', B:'land-3', R:'land-4', G:'land-5' };
+const PHASES = ['untap','upkeep','draw','main1','combat','main2','end'];
+const PHASE_NAMES = { untap:'Untap', upkeep:'Upkeep', draw:'Draw', main1:'Main Phase 1', combat:'Combat', main2:'Main Phase 2', end:'End' };
+
+function getCard(uuid) { return CARD_DB.find(c => c.uuid === uuid) || { name:'Unknown', manaCost:'', types:[], power:'0', toughness:'0', text:'', colors:[], colorIdentity:[] }; }
+
+function parseManaCost(manaCost) {
+  const result = { generic: 0 };
+  if (!manaCost) return result;
+  const m = manaCost.match(/\{(\d+)\}/);
+  if (m) result.generic = parseInt(m[1]);
+  const cm = manaCost.match(/\{([WUBRGS])\}/g);
+  if (cm) cm.forEach(match => { result[match[1]] = (result[match[1]] || 0) + 1; });
+  return result;
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateDeck(commander) {
+  const identity = commander.colorIdentity || [];
+  const deck = [];
+  const landCount = 37;
+
+  const landPool = [];
+  identity.forEach(c => { for (let i = 0; i < 8; i++) landPool.push(COLOR_UUID[c]); });
+  landPool.push('land-6', 'land-6', 'land-8');
+
+  for (let i = 0; i < landCount; i++) deck.push(landPool[Math.floor(Math.random() * landPool.length)]);
+
+  const cardPool = CARD_DB.filter(c => {
+    if (c.supertypes?.includes('Legendary') && c.types?.includes('Creature')) return false;
+    if (c.types?.includes('Land')) return false;
+    if (c.uuid === commander.uuid) return false;
+    return c.colorIdentity?.every(color => identity.includes(color));
+  });
+
+  while (deck.length < 99) {
+    const card = cardPool[Math.floor(Math.random() * cardPool.length)];
+    if (card) deck.push(card.uuid); else break;
+  }
+  return deck;
+}
+
+class Player {
+  constructor(data, index) {
+    this.id = data.id;
+    this.name = data.name;
+    this.index = index;
+    this.isAI = data.isAI || false;
+    this.commander = data.commander;
+    this.deck = [...data.deck];
+    this.hand = [];
+    this.battlefield = [];
+    this.graveyard = [];
+    this.exile = [];
+    this.library = [];
+    this.life = 40;
+    this.manaPool = {};
+    this.landsPlayedThisTurn = 0;
+    this.commanderCastCount = 0;
+    this.commanderInCommandZone = true;
+    this.eliminated = false;
+    this.won = false;
+  }
+
+  initialize() {
+    this.library = shuffleArray(this.deck);
+    for (let i = 0; i < 7; i++) { if (this.library.length) this.hand.push(this.library.pop()); }
+  }
+
+  untapStep() {
+    this.battlefield.forEach(p => p.tapped = false);
+    this.manaPool = {};
+    this.landsPlayedThisTurn = 0;
+    this.battlefield.forEach(p => { if (p.summoningSickness) p.summoningSickness = false; });
+  }
+
+  canPayMana(cost) {
+    for (const [color, amount] of Object.entries(cost)) {
+      if (color === 'generic') {
+        const generic = this.manaPool.C || 0;
+        const colored = Object.entries(this.manaPool).filter(([c]) => c !== 'C').reduce((s, [, a]) => s + a, 0);
+        if (generic + colored < amount) return false;
+      } else {
+        if ((this.manaPool[color] || 0) < amount) return false;
+      }
+    }
+    return true;
+  }
+
+  payMana(cost) {
+    for (const [color, amount] of Object.entries(cost)) {
+      if (color === 'generic') {
+        let remaining = amount;
+        if (this.manaPool.C) { const u = Math.min(this.manaPool.C, remaining); this.manaPool.C -= u; remaining -= u; }
+        for (const [c, amt] of Object.entries(this.manaPool)) {
+          if (c !== 'C' && remaining > 0) { const u = Math.min(amt, remaining); this.manaPool[c] -= u; remaining -= u; }
+        }
+      } else {
+        this.manaPool[color] -= amount;
+      }
+    }
+    Object.keys(this.manaPool).forEach(k => { if (this.manaPool[k] <= 0) delete this.manaPool[k]; });
+  }
+
+  tapLandForMana(idx) {
+    const perm = this.battlefield[idx];
+    if (!perm || perm.tapped || !perm.types?.includes('Land')) return null;
+    perm.tapped = true;
+    const colorMap = { Plains:'W', Island:'U', Swamp:'B', Mountain:'R', Forest:'G' };
+    if (colorMap[perm.name]) { this.manaPool[colorMap[perm.name]] = (this.manaPool[colorMap[perm.name]] || 0) + 1; return colorMap[perm.name]; }
+    const identity = this.commander?.colorIdentity || ['W'];
+    const color = identity[Math.floor(Math.random() * identity.length)];
+    this.manaPool[color] = (this.manaPool[color] || 0) + 1;
+    return color;
+  }
+
+  activatePermanent(idx) {
+    const perm = this.battlefield[idx];
+    if (!perm || perm.tapped) return null;
+    const manaSources = {
+      'Sol Ring': { C: 2 }, 'Arcane Signet': 'identity', 'Birds of Paradise': 'identity',
+      'Llanowar Elves': 'identity', 'Elvish Mystic': 'identity', 'Mind Stone': { C: 1 }, 'Ignoble Hierarch': { R: 1 }
+    };
+    if (!manaSources[perm.name]) return null;
+    perm.tapped = true;
+    const val = manaSources[perm.name];
+    if (val === 'identity') {
+      const identity = this.commander?.colorIdentity || ['G'];
+      const color = identity[Math.floor(Math.random() * identity.length)];
+      this.manaPool[color] = (this.manaPool[color] || 0) + 1;
+      return `${perm.name}: Added {${color}}`;
+    }
+    for (const [c, a] of Object.entries(val)) this.manaPool[c] = (this.manaPool[c] || 0) + a;
+    return `${perm.name}: Activated`;
+  }
+
+  getPublicState() {
+    return {
+      id: this.id, name: this.name, life: this.life, handCount: this.hand.length,
+      battlefield: this.battlefield.map(c => ({
+        name: c.name, types: c.types, power: c.power, toughness: c.toughness,
+        tapped: c.tapped, isCommander: c.isCommander, summoningSickness: c.summoningSickness,
+        damage: c.damage || 0, uuid: c.uuid
+      })),
+      graveyardCount: this.graveyard.length, libraryCount: this.library.length,
+      commander: this.commander, commanderInCommandZone: this.commanderInCommandZone,
+      commanderCastCount: this.commanderCastCount, eliminated: this.eliminated,
+      won: this.won, manaPool: { ...this.manaPool }, isAI: this.isAI
+    };
+  }
+}
+
+class CommanderGame {
+  constructor(playerData) {
+    this.players = playerData.map((d, i) => new Player(d, i));
+    this.turnOrder = this.players.map((_, i) => i);
+    this.currentTurnIndex = 0;
+    this.currentPhase = 'untap';
+    this.activePlayerId = this.players[0].id;
+    this.priority = this.players[0].id;
+    this.stack = [];
+    this.turnNumber = 0;
+    this.combatDamage = {};
+    this.gameLog = [];
+    this.gameOver = false;
+    this.winner = null;
+    this.players.forEach(p => p.initialize());
+    this.nextPhase();
+  }
+
+  getState() {
+    return {
+      turnOrder: this.turnOrder, currentPlayerIndex: this.currentTurnIndex,
+      currentPhase: this.currentPhase, activePlayerId: this.activePlayerId,
+      priority: this.priority, turnNumber: this.turnNumber, stack: this.stack,
+      players: this.players.map(p => p.getPublicState()),
+      combatDamage: this.combatDamage, gameLog: this.gameLog.slice(-30),
+      gameOver: this.gameOver, winner: this.winner
+    };
+  }
+
+  getCurrentPlayer() { return this.players[this.turnOrder[this.currentTurnIndex]]; }
+  getPlayer(id) { return this.players.find(p => p.id === id); }
+  log(msg) { this.gameLog.push(msg); if (this.gameLog.length > 50) this.gameLog.shift(); }
+
+  nextPhase() {
+    const ci = PHASES.indexOf(this.currentPhase);
+    const ni = (ci + 1) % PHASES.length;
+    if (ni === 0) { this.nextTurn(); return; }
+    this.currentPhase = PHASES[ni];
+    this.priority = this.getCurrentPlayer().id;
+    if (this.currentPhase === 'untap') { this.getCurrentPlayer().untapStep(); this.nextPhase(); }
+    else if (this.currentPhase === 'draw') { this.getCurrentPlayer().drawCards(1); }
+  }
+
+  nextTurn() {
+    do {
+      this.currentTurnIndex = (this.currentTurnIndex + 1) % this.turnOrder.length;
+      this.turnNumber++;
+      this.currentPhase = 'untap';
+      const ap = this.getCurrentPlayer();
+      this.activePlayerId = ap.id;
+      ap.untapStep();
+      this.log(`${ap.name}'s turn begins`);
+    } while (this.getCurrentPlayer().eliminated && this.players.filter(p => !p.eliminated).length > 1);
+    this.nextPhase();
+    this.checkStateBasedActions();
+  }
+
+  playCard(playerId, cardIndex, targetPlayerId) {
+    const player = this.getPlayer(playerId);
+    if (!player || this.priority !== playerId) return { success: false };
+    if (this.currentPhase !== 'main1' && this.currentPhase !== 'main2') return { success: false, message: 'Can only play during main phase' };
+    const cardData = getCard(player.hand[cardIndex]);
+    if (!cardData) return { success: false };
+    if (cardData.types?.includes('Land')) return this.playLand(playerId, cardIndex);
+    const manaCost = parseManaCost(cardData.manaCost);
+    if (!player.canPayMana(manaCost)) return { success: false, message: 'Not enough mana' };
+    player.payMana(manaCost);
+    const handCard = player.hand.splice(cardIndex, 1)[0];
+    if (cardData.types?.includes('Instant') || cardData.types?.includes('Sorcery')) {
+      this.resolveSpell(cardData, player, targetPlayerId);
+      this.log(`${player.name} cast ${cardData.name}`);
+      return { success: true, message: `${cardData.name} resolved` };
+    }
+    const permanent = { ...cardData, tapped: false, damage: 0, owner: playerId, controller: playerId };
+    if (cardData.types?.includes('Creature')) permanent.summoningSickness = true;
+    player.battlefield.push(permanent);
+    this.stack.push({ card: cardData, source: playerId });
+    this.log(`${player.name} played ${cardData.name}`);
+    return { success: true, message: `${cardData.name} played` };
+  }
+
+  playLand(playerId, cardIndex) {
+    const player = this.getPlayer(playerId);
+    if (!player || this.priority !== playerId) return { success: false };
+    if (player.landsPlayedThisTurn >= 1) return { success: false, message: 'Already played a land this turn' };
+    if (this.currentPhase !== 'main1' && this.currentPhase !== 'main2') return { success: false, message: 'Can only play lands during main phase' };
+    const cardData = getCard(player.hand[cardIndex]);
+    if (!cardData || !cardData.types?.includes('Land')) return { success: false };
+    player.hand.splice(cardIndex, 1);
+    player.battlefield.push({ ...cardData, tapped: false, owner: playerId, controller: playerId });
+    player.landsPlayedThisTurn++;
+    this.log(`${player.name} played ${cardData.name}`);
+    return { success: true, message: `${cardData.name} played` };
+  }
+
+  castCommander(playerId) {
+    const player = this.getPlayer(playerId);
+    if (!player || this.priority !== playerId || !player.commanderInCommandZone) return false;
+    if (this.currentPhase !== 'main1' && this.currentPhase !== 'main2') return false;
+    const manaCost = parseManaCost(player.commander.manaCost);
+    const tax = player.commanderCastCount * 2;
+    const totalCost = { ...manaCost, generic: (manaCost.generic || 0) + tax };
+    if (!player.canPayMana(totalCost)) return false;
+    player.payMana(totalCost);
+    player.commanderInCommandZone = false;
+    player.battlefield.push({ ...player.commander, tapped: false, damage: 0, owner: playerId, controller: playerId, isCommander: true, summoningSickness: true });
+    player.commanderCastCount++;
+    this.log(`${player.name} cast commander (tax: ${tax})`);
+    return true;
+  }
+
+  attack(playerId, attackerIndex, defenderId) {
+    const attacker = this.getPlayer(playerId);
+    const defender = this.getPlayer(defenderId);
+    if (!attacker || !defender || this.priority !== playerId || this.currentPhase !== 'combat') return;
+    const creature = attacker.battlefield[attackerIndex];
+    if (!creature || !creature.types?.includes('Creature') || creature.tapped || creature.summoningSickness) return;
+    creature.tapped = true;
+    creature.isAttacking = true;
+    creature.attackTarget = defenderId;
+    const power = parseInt(creature.power) || 0;
+    defender.life -= power;
+    if (!this.combatDamage[attacker.commander?.uuid]) this.combatDamage[attacker.commander?.uuid] = {};
+    if (creature.isCommander) this.combatDamage[attacker.commander.uuid][defenderId] = (this.combatDamage[attacker.commander.uuid][defenderId] || 0) + power;
+    this.log(`${creature.name} attacks ${defender.name} for ${power}`);
+    this.checkStateBasedActions();
+  }
+
+  resolveSpell(card, caster, targetPlayerId) {
+    const target = targetPlayerId ? this.getPlayer(targetPlayerId) : null;
+    const pickTargetCreature = (p) => p?.battlefield.find(c => c.types?.includes('Creature'));
+    const pickAnyPermanent = (p) => p?.battlefield[0];
+
+    switch (card.name) {
+      case 'Lightning Bolt': if (target) target.life -= 3; break;
+      case 'Dark Ritual': caster.manaPool.B = (caster.manaPool.B || 0) + 3; break;
+      case 'Giant Growth': {
+        const cr = target ? pickTargetCreature(target) : pickTargetCreature(caster);
+        if (cr) { cr.power = (parseInt(cr.power) || 0) + 3; cr.toughness = (parseInt(cr.toughness) || 0) + 3; }
+        break;
+      }
+      case 'Terminate': case 'Bedevil': case 'Putrefy': case 'Assassin Trophy': case 'Infernal Grasp':
+        if (target) { const ci = target.battlefield.findIndex(c => c.types?.includes('Creature') || c.types?.includes('Artifact')); if (ci !== -1) target.graveyard.push(target.battlefield.splice(ci, 1)[0]); }
+        break;
+      case 'Anguished Unmaking': case 'Path to Exile': case 'Generous Gift':
+        if (target) { const pi = target.battlefield.findIndex(c => true); if (pi !== -1) target.exile.push(target.battlefield.splice(pi, 1)[0]); }
+        if (card.name === 'Anguished Unmaking') caster.life -= 3;
+        break;
+      case 'Brainstorm':
+        for (let i = 0; i < 3; i++) if (caster.library.length) caster.hand.push(caster.library.pop());
+        while (caster.hand.length > 7) caster.graveyard.push(caster.hand.pop());
+        break;
+      case 'Chaos Warp':
+        if (target) { const pi = target.battlefield.findIndex(c => true); if (pi !== -1) { target.library.push(target.battlefield.splice(pi, 1)[0]); if (caster.library.length) caster.hand.push(caster.library.pop()); } }
+        break;
+      case 'Beast Within': case 'Assassin Trophy':
+        if (target) { const pi = target.battlefield.findIndex(c => true); if (pi !== -1) target.battlefield.splice(pi, 1); }
+        break;
+      case 'Cyclonic Rift':
+        if (target) { const pi = target.battlefield.findIndex(c => true); if (pi !== -1) { target.hand.push(target.battlefield.splice(pi, 1)[0]); } }
+        break;
+      case 'Heroic Intervention': break;
+      case 'Arcane Denial': case 'Negate': case 'Fierce Guardianship':
+        if (this.stack.length > 1) this.stack.pop();
+        break;
+      case 'Boros Charm': break;
+      case 'Growth Spiral': if (caster.library.length) caster.hand.push(caster.library.pop()); break;
+      case 'Counterspell': if (this.stack.length > 1) this.stack.pop(); break;
+      case 'Thoughtseize':
+        if (target && target.hand.length > 0) { const ri = Math.floor(Math.random() * target.hand.length); target.graveyard.push(target.hand.splice(ri, 1)[0]); }
+        break;
+      case 'Cultivate':
+        caster.battlefield.push({ name:'Forest', types:['Basic','Land'], tapped:true, owner:caster.id, controller:caster.id });
+        if (caster.library.length) caster.hand.push(caster.library.pop());
+        break;
+      case 'Rampant Growth': case 'Farseek':
+        caster.battlefield.push({ name:'Forest', types:['Basic','Land'], tapped:true, owner:caster.id, controller:caster.id });
+        break;
+      case 'Natures Lore':
+        caster.battlefield.push({ name:'Forest', types:['Basic','Land'], tapped:false, owner:caster.id, controller:caster.id });
+        break;
+      case 'Blasphemous Act': {
+        let totalCreatures = 0;
+        this.players.forEach(p => totalCreatures += p.battlefield.filter(c => c.types?.includes('Creature')).length);
+        const dmg = Math.max(1, 13 - totalCreatures);
+        this.players.forEach(p => p.battlefield.forEach(c => { if (c.types?.includes('Creature')) c.damage = (c.damage || 0) + dmg; }));
+        break;
+      }
+      case 'Toxic Deluge':
+        this.players.forEach(p => p.battlefield.forEach(c => { if (c.types?.includes('Creature')) { c.power = Math.max(0, (parseInt(c.power)||0) - 2); c.toughness = Math.max(0, (parseInt(c.toughness)||0) - 2); } }));
+        break;
+    }
+    this.stack.pop();
+    this.checkStateBasedActions();
+  }
+
+  tapLand(playerId, idx) { const p = this.getPlayer(playerId); if (!p) return null; const c = p.tapLandForMana(idx); if (c) this.log(`${p.name} tapped land for {${c}}`); return c; }
+  activatePermanent(playerId, idx) { const p = this.getPlayer(playerId); if (!p) return null; const m = p.activatePermanent(idx); if (m) this.log(m); return m; }
+  passTurn(playerId) { if (this.priority !== playerId) return; this.nextPhase(); }
+
+  checkStateBasedActions() {
+    for (const player of this.players) {
+      if (player.eliminated) continue;
+      if (player.life <= 0) { player.eliminated = true; this.log(`${player.name} eliminated (life)`); }
+      for (const [, dmgMap] of Object.entries(this.combatDamage)) { if (dmgMap[player.id] >= 21) { player.eliminated = true; this.log(`${player.name} eliminated (commander damage)`); } }
+      if (player.library.length === 0 && player.hand.length === 0 && player.battlefield.length === 0) { player.eliminated = true; this.log(`${player.name} eliminated (no resources)`); }
+      player.battlefield = player.battlefield.filter(c => (c.damage || 0) < (parseInt(c.toughness) || 99));
+    }
+    const alive = this.players.filter(p => !p.eliminated);
+    if (alive.length === 1 && this.players.length > 1) { alive[0].won = true; this.gameOver = true; this.winner = alive[0]; this.log(`${alive[0].name} wins!`); }
+    if (this.gameOver) return;
+    if (this.getCurrentPlayer().eliminated) this.nextTurn();
+  }
+}
+
+let game = null;
+let selectedCommander = null;
+let setupConfig = { playerCount: 2, aiCount: 1 };
+let currentView = 'setup';
+let notification = null;
+let notifyTimer = null;
+
+function showNotification(msg, type = 'success') {
+  notification = { message: msg, type };
+  if (notifyTimer) clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => { notification = null; render(); }, 3000);
+  render();
+}
+
+function startGame() {
+  const commanders = CARD_DB.filter(c => c.supertypes?.includes('Legendary') && c.types?.includes('Creature'));
+  if (!selectedCommander) selectedCommander = commanders[Math.floor(Math.random() * commanders.length)];
+
+  const players = [];
+  for (let i = 0; i < setupConfig.playerCount; i++) {
+    const isAI = i >= (setupConfig.playerCount - setupConfig.aiCount);
+    const deck = generateDeck(selectedCommander);
+    players.push({
+      id: `player-${i}`,
+      name: isAI ? `AI ${['Alpha','Beta','Gamma'][i-1] || 'Bot'}` : `Player ${i+1}`,
+      commander: selectedCommander, deck, isAI
+    });
+  }
+  game = new CommanderGame(players);
+  currentView = 'game';
+  render();
+  if (game.getCurrentPlayer().isAI) setTimeout(aiTurn, 800);
+}
+
+function aiTurn() {
+  if (!game || game.gameOver) return;
+  const cp = game.getCurrentPlayer();
+  if (!cp.isAI) return;
+  const player = game.getPlayer(cp.id);
+  if (!player || player.eliminated) { game.passTurn(cp.id); render(); return; }
+
+  const phase = game.currentPhase;
+  if (phase === 'main1' || phase === 'main2') {
+    let played = true;
+    while (played) {
+      played = false;
+      // Activate mana sources
+      for (let i = 0; i < player.battlefield.length; i++) {
+        const p = player.battlefield[i];
+        if (!p.tapped && p.name.match(/Sol Ring|Arcane Signet|Birds of Paradise|Llanowar Elves|Elvish Mystic|Mind Stone|Ignoble Hierarch/)) {
+          game.activatePermanent(player.id, i); played = true;
+        }
+      }
+      // Tap all untapped lands
+      player.battlefield.forEach((p, i) => { if (p.types?.includes('Land') && !p.tapped) { game.tapLand(player.id, i); played = true; } });
+      // Play land
+      const landIdx = player.hand.findIndex((u, i) => { const c = getCard(u); return c.types?.includes('Land') && player.landsPlayedThisTurn < 1; });
+      if (landIdx !== -1) { game.playCard(player.id, landIdx); played = true; continue; }
+      // Cast commander
+      if (player.commanderInCommandZone && phase === 'main1') {
+        const cost = parseManaCost(player.commander.manaCost);
+        cost.generic = (cost.generic || 0) + player.commanderCastCount * 2;
+        if (player.canPayMana(cost)) { game.castCommander(player.id); played = true; continue; }
+      }
+      // Play spells
+      const playable = [];
+      player.hand.forEach((uuid, idx) => {
+        const card = getCard(uuid);
+        if (!card || card.types?.includes('Land')) return;
+        if (player.canPayMana(parseManaCost(card.manaCost))) playable.push(idx);
+      });
+      if (playable.length > 0) {
+        const cardIdx = playable[Math.floor(Math.random() * playable.length)];
+        const card = getCard(player.hand[cardIdx]);
+        let targetId = null;
+        if (card.types?.includes('Instant') || card.types?.includes('Sorcery')) {
+          const opps = game.players.filter(p => p.id !== player.id && !p.eliminated);
+          if (opps.length > 0) targetId = opps[Math.floor(Math.random() * opps.length)].id;
+        }
+        game.playCard(player.id, cardIdx, targetId);
+        played = true;
+      }
+    }
+  }
+  // Combat
+  if (phase === 'combat') {
+    player.battlefield.forEach((c, i) => {
+      if (c.types?.includes('Creature') && !c.tapped && !c.summoningSickness) {
+        const opps = game.players.filter(p => p.id !== player.id && !p.eliminated);
+        if (opps.length > 0) game.attack(player.id, i, opps[Math.floor(Math.random() * opps.length)].id);
+      }
+    });
+  }
+  render();
+  setTimeout(() => { game.passTurn(cp.id); render(); if (!game.gameOver && game.getCurrentPlayer().isAI) setTimeout(aiTurn, 800); }, 600);
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (currentView === 'setup') renderSetup(app);
+  else if (currentView === 'commander-select') renderCommanderSelect(app);
+  else if (currentView === 'game') renderGameBoard(app);
+}
+
+function renderSetup(el) {
+  el.innerHTML = `
+    <div class="title-screen">
+      <h1>Magic & Friends</h1>
+      <p style="color:#aaa;margin-bottom:20px">Commander Format Card Game</p>
+      <div class="setup-form">
+        <label>Total Players: ${setupConfig.playerCount}</label>
+        <input type="range" id="playerCount" min="2" max="4" value="${setupConfig.playerCount}">
+        <label>AI Opponents: ${setupConfig.aiCount}</label>
+        <input type="range" id="aiCount" min="0" max="${Math.max(0, setupConfig.playerCount - 1)}" value="${Math.min(setupConfig.aiCount, setupConfig.playerCount - 1)}">
+        <button id="startBtn">Select Commander & Play</button>
+      </div>
+    </div>`;
+  document.getElementById('playerCount').oninput = e => { setupConfig.playerCount = +e.target.value; setupConfig.aiCount = Math.min(setupConfig.aiCount, setupConfig.playerCount - 1); render(); };
+  document.getElementById('aiCount').oninput = e => { setupConfig.aiCount = +e.target.value; render(); };
+  document.getElementById('startBtn').onclick = () => { currentView = 'commander-select'; render(); };
+}
+
+function renderCommanderSelect(el) {
+  const commanders = CARD_DB.filter(c => c.supertypes?.includes('Legendary') && c.types?.includes('Creature'));
+  el.innerHTML = `
+    <div class="commander-screen">
+      <h2>Select Your Commander</h2>
+      <div class="card-grid">
+        ${commanders.map(c => {
+          const colorClass = c.colors.length === 1 ? c.colors[0] : 'G';
+          return `<div class="card card-color-${colorClass}" data-uuid="${c.uuid}">
+            <div class="card-name">${c.name}</div>
+            <div class="card-mana">${c.manaCost}</div>
+            <div class="card-type">${c.types.join(' \u2014 ')}</div>
+            <div class="card-text">${c.text}</div>
+            <div class="card-pt">${c.power}/${c.toughness}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <button class="secondary" id="backBtn">Back</button>
+    </div>`;
+  document.getElementById('backBtn').onclick = () => { currentView = 'setup'; render(); };
+  el.querySelectorAll('.card').forEach(card => { card.onclick = () => { selectedCommander = getCard(card.dataset.uuid); startGame(); }; });
+}
+
+function renderGameBoard(el) {
+  if (!game) return;
+  const state = game.getState();
+  const human = game.players.find(p => !p.isAI);
+  const cp = game.getCurrentPlayer();
+  const isHumanTurn = cp.id === human?.id;
+
+  const opponentPlayers = state.players.filter(p => p.id !== human?.id);
+  const humanState = human ? human.getPublicState() : null;
+
+  el.innerHTML = `
+    <div class="phase-indicator">
+      <strong>Turn ${state.turnNumber}</strong> \u2014 ${PHASE_NAMES[state.currentPhase]} \u2014 ${cp.name}'s turn
+      ${cp.isAI ? ' <span class="player-tag">(AI thinking...)</span>' : ' <span class="player-tag">Your priority</span>'}
+    </div>
+    ${notification ? `<div class="notification ${notification.type === 'error' ? 'error' : ''}">${notification.message}</div>` : ''}
+    <div class="actions">
+      <button id="passBtn" ${!isHumanTurn || game.priority !== human?.id ? 'disabled' : ''}>Pass Phase</button>
+      ${humanState?.commanderInCommandZone && isHumanTurn ? `<button id="castCmdBtn">Cast Commander (Tax: ${humanState.commanderCastCount * 2})</button>` : ''}
+      <button id="newGameBtn" class="secondary">New Game</button>
+    </div>
+    <div class="game-container">
+      ${opponentPlayers.map(p => renderPanel(p, state)).join('')}
+      <div class="main-area">
+        <div class="hand-area">
+          <h3>Your Hand (${humanState?.handCount || 0} cards)</h3>
+          <div class="hand-cards" id="handCards">
+            ${humanState && human ? (human.hand || []).map((uuid, idx) => {
+              const card = getCard(uuid);
+              const mc = parseManaCost(card.manaCost);
+              const canPlay = isHumanTurn && game.priority === human.id && (state.currentPhase === 'main1' || state.currentPhase === 'main2') && human.canPayMana(mc);
+              return `<div class="hand-card ${canPlay ? '' : 'unplayable'}" data-idx="${idx}">
+                <div class="card-name">${card.name}</div>
+                <div class="card-mana">${card.manaCost}</div>
+                <div class="card-type">${card.types.join(' \u2014 ')}</div>
+                ${card.power ? `<div class="card-pt">${card.power}/${card.toughness}</div>` : ''}
+              </div>`;
+            }).join('') : '<div style="color:#666">No hand</div>'}
+          </div>
+        </div>
+        ${humanState ? renderPanel(humanState, state) : ''}
+        <div class="game-log">
+          <h3>Game Log</h3>
+          ${state.gameLog.map(l => `<div class="log-entry">${l}</div>`).join('')}
+        </div>
+      </div>
+    </div>
+    ${state.gameOver ? renderWinScreen(state) : ''}`;
+
+  document.getElementById('passBtn').onclick = () => {
+    if (isHumanTurn && game.priority === human?.id) { game.passTurn(human.id); render(); if (!game.gameOver && game.getCurrentPlayer().isAI) setTimeout(aiTurn, 800); }
+  };
+  const castBtn = document.getElementById('castCmdBtn');
+  if (castBtn) castBtn.onclick = () => { if (isHumanTurn && game.priority === human?.id) { game.castCommander(human.id); render(); } };
+  document.getElementById('newGameBtn').onclick = () => { currentView = 'setup'; game = null; render(); };
+
+  document.querySelectorAll('.hand-card').forEach(card => {
+    card.onclick = () => {
+      if (!isHumanTurn || game.priority !== human?.id) return;
+      const idx = parseInt(card.dataset.idx);
+      const result = game.playCard(human.id, idx, null);
+      if (result?.message) showNotification(result.message, result.success ? 'success' : 'error');
+      render();
+    };
+  });
+}
+
+function renderPanel(p, state) {
+  const isActive = p.id === state.activePlayerId;
+  return `<div class="player-panel ${isActive ? 'active' : ''} ${p.eliminated ? 'eliminated' : ''}">
+    <div class="player-info">
+      <strong>${p.name}${p.isAI ? ' (AI)' : ''}</strong>
+      <div class="life-total"><span style="color:${p.life <= 10 ? '#e94560' : '#4caf50'}">${p.life}</span></div>
+    </div>
+    <div style="font-size:0.75rem;color:#aaa">Hand: ${p.handCount} | Library: ${p.libraryCount} | Graveyard: ${p.graveyardCount}</div>
+    ${p.commanderInCommandZone ? `<div class="commander-zone">Commander: ${p.commander?.name || '?'}<br><small>Tax: ${p.commanderCastCount * 2}</small></div>` : ''}
+    <div class="battlefield-area">
+      <h3>Battlefield</h3>
+      ${p.battlefield.map((c, i) => `<div class="permanent ${c.tapped ? 'tapped' : ''}" data-player="${p.id}" data-idx="${i}">
+        <div>${c.name}</div>${c.power ? `<div class="pt-box">${c.power}/${c.toughness}</div>` : ''}
+        ${c.damage > 0 ? `<div class="damage-box">-${c.damage}</div>` : ''}
+        ${c.summoningSickness ? '<div style="font-size:0.6rem;color:#ff6b6b">S</div>' : ''}
+      </div>`).join('')}
+      ${p.battlefield.length === 0 ? '<div style="font-size:0.75rem;color:#666;padding:10px">Empty</div>' : ''}
+    </div>
+    <div class="mana-pool">${Object.entries(p.manaPool || {}).filter(([,a]) => a > 0).map(([c, a]) => `<span class="mana-symbol mana-${c}">${c}${a > 1 ? '\u00d7'+a : ''}</span>`).join('') || '<span style="color:#666;font-size:0.75rem">No mana</span>'}</div>
+  </div>`;
+}
+
+function renderWinScreen(state) {
+  const winner = state.players.find(p => p.won);
+  return `<div class="confirm-overlay"><div class="confirm-box">
+    <h1>${winner ? winner.name : 'Nobody'} Wins!</h1>
+    <button id="playAgain">Play Again</button>
+  </div></div>`;
+}
+
+document.addEventListener('click', e => {
+  if (e.target.id === 'playAgain') { currentView = 'setup'; game = null; render(); return; }
+  const perm = e.target.closest('.permanent');
+  if (!perm || !game) return;
+  const human = game.players.find(p => !p.isAI);
+  if (!human || game.priority !== human.id) return;
+  const playerId = perm.dataset.player;
+  const idx = parseInt(perm.dataset.idx);
+  const p = game.getPlayer(playerId);
+  if (!p) return;
+  const permanent = p.battlefield[idx];
+  if (!permanent) return;
+  if (permanent.types?.includes('Land') && !permanent.tapped) { game.tapLand(playerId, idx); render(); return; }
+  if (!permanent.tapped && permanent.name.match(/Sol Ring|Arcane Signet|Birds of Paradise|Llanowar Elves|Elvish Mystic|Mind Stone|Ignoble Hierarch/)) { game.activatePermanent(playerId, idx); render(); return; }
+  if (permanent.types?.includes('Creature') && !permanent.tapped && !permanent.summoningSickness && game.currentPhase === 'combat') {
+    const opps = game.players.filter(p => p.id !== human.id && !p.eliminated);
+    if (opps.length > 0) { game.attack(human.id, idx, opps[Math.floor(Math.random() * opps.length)].id); render(); }
+  }
+});
+
+render();
+</script>
+</body>
+</html>
